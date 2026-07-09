@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dock Scheduling — SKYMFG</title>
+<style>
+
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --navy-900:#0F2A3A;
+    --navy-800:#163B4F;
+    --navy-700:#1E4E68;
+    --teal-600:#2C8C99;
+    --teal-500:#3AA6B0;
+    --ink:#152430;
+    --ink-soft:#5B6B78;
+    --ink-faint:#8B98A4;
+    --line:#DDE4E9;
+    --line-soft:#EAEFF2;
+    --bg:#F3F6F8;
+    --surface:#FFFFFF;
+    --success:#2E9E7C;
+    --success-bg:#E4F5EF;
+    --warn:#C9862B;
+    --warn-bg:#FBF0DF;
+    --danger:#C6483C;
+    --danger-bg:#FBEAE8;
+    --progress:#3A6EA5;
+    --progress-bg:#E7EEF7;
+    --hold-bg:#EDEFF2;
+    --hold-line:#C7CDD3;
+    --radius:8px;
+    --shadow-sm: 0 1px 2px rgba(15,42,58,0.06);
+    --shadow-md: 0 4px 16px rgba(15,42,58,0.08);
+    font-family:'IBM Plex Sans', -apple-system, sans-serif;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    background:var(--bg);
+    color:var(--ink);
+    font-size:14px;
+    line-height:1.4;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+
+  .app{
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+
+  /* ===== HEADER ===== */
+  .topbar{
+    background:linear-gradient(180deg, var(--navy-800) 0%, var(--navy-900) 100%);
+    color:#fff;
+    padding:14px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    box-shadow:var(--shadow-md);
+    position:relative;
+    z-index:5;
+  }
+  .topbar-left{display:flex; align-items:center; gap:14px;}
+  .brand-mark{
+    width:34px; height:34px; border-radius:7px;
+    background:linear-gradient(135deg, var(--teal-500), var(--teal-600));
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:15px; letter-spacing:.02em;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  }
+  .brand-text h1{
+    font-size:16.5px; font-weight:600; letter-spacing:.01em;
+  }
+  .brand-text .sub{
+    font-size:11.5px; color:#A9C3CE; letter-spacing:.04em; text-transform:uppercase; margin-top:1px;
+  }
+  .topbar-center{
+    display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.12);
+    border-radius:7px; padding:6px 12px;
+    font-size:12.5px; color:#DCE9EC;
+  }
+  .topbar-center .dot{width:6px; height:6px; border-radius:50%; background:#57D9A3;}
+  .topbar-right{display:flex; align-items:center; gap:16px;}
+  .icon-btn{
+    width:32px; height:32px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.10);
+    color:#CFE3E8; cursor:pointer;
+    font-size:14px;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,0.14);}
+  .avatar{
+    width:32px; height:32px; border-radius:50%;
+    background:linear-gradient(135deg,#4C8FB0,#2A5E78);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:600; font-size:12.5px; color:#fff;
+    border:1px solid rgba(255,255,255,0.25);
+  }
+
+  /* ===== KPI STRIP ===== */
+  .kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:1px;
+    background:var(--line);
+    border-bottom:1px solid var(--line);
+  }
+  .kpi{
+    background:var(--surface);
+    padding:14px 22px;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .kpi .label{
+    font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--ink-faint); font-weight:600;
+  }
+  .kpi .value-row{display:flex; align-items:baseline; gap:8px;}
+  .kpi .value{font-size:22px; font-weight:700; color:var(--navy-900);}
+  .kpi .delta{font-size:11.5px; font-weight:600; padding:1px 6px; border-radius:20px;}
+  .delta.up{background:var(--success-bg); color:var(--success);}
+  .delta.warn{background:var(--warn-bg); color:var(--warn);}
+  .delta.flat{background:var(--hold-bg); color:var(--ink-soft);}
+
+  /* ===== MAIN GRID ===== */
+  .workbench{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    padding:14px 16px 20px;
+  }
+  .row-panels{
+    display:grid;
+    grid-template-columns: 1.05fr 1.5fr;
+    gap:12px;
+    align-items:stretch;
+  }
+
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow-sm);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  .panel-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:11px 16px;
+    border-bottom:1px solid var(--line-soft);
+    background:linear-gradient(180deg,#FCFDFE, #F8FAFB);
+  }
+  .panel-head .title{
+    font-size:13px; font-weight:700; color:var(--navy-900);
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel-head .title .accent-bar{
+    width:3px; height:14px; border-radius:2px; background:var(--teal-600);
+  }
+  .panel-head .count-pill{
+    font-size:11px; font-weight:600; color:var(--teal-600);
+    background:#E9F5F6; padding:1px 8px; border-radius:20px;
+  }
+  .panel-actions{display:flex; gap:6px;}
+  .pa-btn{
+    width:26px; height:26px; border-radius:6px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink-soft);
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; cursor:pointer;
+  }
+  .pa-btn:hover{background:var(--line-soft); color:var(--navy-800);}
+
+  .panel-toolbar{
+    display:flex; align-items:center; gap:8px;
+    padding:8px 14px;
+    border-bottom:1px solid var(--line-soft);
+    background:#FBFCFD;
+  }
+  .search-box{
+    flex:1;
+    display:flex; align-items:center; gap:6px;
+    border:1px solid var(--line);
+    border-radius:6px; padding:5px 10px;
+    background:#fff; color:var(--ink-faint); font-size:12.5px;
+  }
+  .search-box input{border:none; outline:none; font-size:12.5px; flex:1; font-family:inherit; color:var(--ink);}
+  .chip-btn{
+    font-size:11.5px; font-weight:600; color:var(--ink-soft);
+    border:1px solid var(--line); background:#fff;
+    padding:5px 10px; border-radius:6px; cursor:pointer;
+    display:flex; align-items:center; gap:5px;
+  }
+  .chip-btn:hover{background:var(--line-soft);}
+
+  /* ===== TABLES ===== */
+  .table-scroll{overflow:auto; flex:1; max-height:230px;}
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  thead th{
+    position:sticky; top:0; z-index:2;
+    background:#F5F8FA;
+    text-align:left;
+    font-size:10.8px; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--ink-faint); font-weight:700;
+    padding:8px 12px;
+    border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:8px 12px;
+    border-bottom:1px solid var(--line-soft);
+    color:var(--ink);
+    white-space:nowrap;
+  }
+  tbody tr{cursor:pointer; transition:background .1s;}
+  tbody tr:hover{background:#F5FAFB;}
+  tbody tr.selected{background:#E9F5F6;}
+  tbody tr.selected td:first-child{box-shadow: inset 3px 0 0 var(--teal-600);}
+  .link-cell{color:var(--progress); font-weight:600; cursor:pointer;}
+  .link-cell:hover{text-decoration:underline;}
+  .id-cell{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--navy-800);}
+  .status-chip{
+    font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:20px;
+    display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:.03em;
+  }
+  .status-chip.dot::before{content:''; width:5px; height:5px; border-radius:50%; background:currentColor;}
+  .status-chip.confirmed{background:var(--success-bg); color:var(--success);}
+  .status-chip.pending{background:var(--warn-bg); color:var(--warn);}
+  .status-chip.transit{background:var(--progress-bg); color:var(--progress);}
+
+  .table-footer{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 14px; border-top:1px solid var(--line-soft);
+    font-size:11.5px; color:var(--ink-faint);
+    background:#FBFCFD;
+  }
+  .table-footer .selected-tag{color:var(--teal-600); font-weight:600;}
+  .pager{display:flex; gap:4px;}
+  .pager button{
+    width:22px; height:22px; border-radius:5px; border:1px solid var(--line);
+    background:#fff; color:var(--ink-soft); font-size:11px; cursor:pointer;
+  }
+  .pager button:hover{background:var(--line-soft);}
+
+  /* ===== APPOINTMENT CHART ===== */
+  .chart-panel{flex:1; min-height:420px;}
+  .chart-toolbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 16px; border-bottom:1px solid var(--line-soft);
+    background:#FBFCFD; flex-wrap:wrap; gap:10px;
+  }
+  .toolbar-group{display:flex; align-items:center; gap:8px;}
+  .seg-control{
+    display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden;
+  }
+  .seg-control button{
+    border:none; background:#fff; padding:6px 12px; font-size:12px; font-weight:600;
+    color:var(--ink-soft); cursor:pointer; border-right:1px solid var(--line);
+    font-family:inherit;
+  }
+  .seg-control button:last-child{border-right:none;}
+  .seg-control button.active{background:var(--navy-800); color:#fff;}
+  .date-pill{
+    display:flex; align-items:center; gap:8px;
+    border:1px solid var(--line); border-radius:7px; padding:6px 12px;
+    font-size:12.5px; font-weight:600; color:var(--navy-800); background:#fff;
+  }
+  .date-pill .nav{cursor:pointer; color:var(--ink-faint); font-size:12px;}
+  .date-pill .nav:hover{color:var(--navy-800);}
+  .legend{display:flex; align-items:center; gap:14px; font-size:11.5px; color:var(--ink-soft);}
+  .legend-item{display:flex; align-items:center; gap:6px;}
+  .legend-swatch{width:11px; height:11px; border-radius:3px;}
+
+  .chart-body{flex:1; overflow:auto; position:relative;}
+  .chart-grid{
+    display:grid;
+    grid-template-columns: 190px repeat(24, 68px);
+    min-width:1822px;
+  }
+  .chart-grid .corner{
+    position:sticky; left:0; top:0; z-index:4;
+    background:#F5F8FA; border-bottom:1px solid var(--line); border-right:1px solid var(--line);
+    display:flex; align-items:center; padding:0 12px;
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-faint); font-weight:700;
+  }
+  .hour-head{
+    position:sticky; top:0; z-index:3;
+    background:#F5F8FA; border-bottom:1px solid var(--line); border-right:1px solid var(--line-soft);
+    text-align:center; font-size:11px; font-weight:600; color:var(--ink-soft);
+    padding:8px 0;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .hour-head.now-col{color:var(--teal-600); background:#EAF6F7;}
+
+  .row-label{
+    position:sticky; left:0; z-index:2;
+    background:#fff; border-bottom:1px solid var(--line-soft); border-right:1px solid var(--line);
+    padding:10px 12px; display:flex; flex-direction:column; justify-content:center; gap:2px;
+  }
+  .row-label .res-id{font-size:11.5px; font-weight:700; color:var(--navy-900); font-family:'IBM Plex Mono', monospace;}
+  .row-label .res-name{font-size:11px; color:var(--ink-faint);}
+  .row-label .cap-bar{
+    height:3px; border-radius:3px; background:var(--line-soft); margin-top:3px; overflow:hidden;
+  }
+  .row-label .cap-fill{height:100%; background:var(--teal-500);}
+
+  .cell{
+    position:relative;
+    height:74px;
+    border-bottom:1px solid var(--line-soft);
+    border-right:1px solid var(--line-soft);
+    background:repeating-linear-gradient(90deg, transparent, transparent 33px, rgba(0,0,0,0.015) 33px, rgba(0,0,0,0.015) 34px);
+  }
+  .cell.closed{
+    background-color:#F6F7F8;
+    background-image:repeating-linear-gradient(135deg, var(--hold-bg), var(--hold-bg) 6px, #EFF1F3 6px, #EFF1F3 12px);
+  }
+  .cell.now-col{background-color:#F2FAFA;}
+
+  .appt-block{
+    position:absolute;
+    top:6px; bottom:6px;
+    border-radius:6px;
+    padding:6px 8px;
+    font-size:10.8px;
+    color:#fff;
+    overflow:hidden;
+    box-shadow:0 1px 3px rgba(0,0,0,0.15);
+    cursor:pointer;
+    border-left:3px solid rgba(0,0,0,0.18);
+  }
+  .appt-block:hover{filter:brightness(1.06); box-shadow:0 3px 8px rgba(0,0,0,0.22);}
+  .appt-block .ln1{font-weight:700; font-family:'IBM Plex Mono', monospace; font-size:11px; margin-bottom:1px;}
+  .appt-block .ln2{opacity:.92; font-size:10px;}
+  .appt-block.confirmed{background:linear-gradient(160deg, #34A084, #278067);}
+  .appt-block.pending{background:linear-gradient(160deg, #D99A3E, #B87A22);}
+  .appt-block.transit{background:linear-gradient(160deg, #4B84BE, #35619A);}
+  .appt-block.conflict{background:linear-gradient(160deg, #D2564A, #AE3B31); outline:2px solid #F3B8B2; outline-offset:-2px;}
+
+  .now-line{
+    position:absolute;
+    top:0; bottom:0;
+    width:2px;
+    background:var(--teal-600);
+    z-index:3;
+  }
+  .now-line::before{
+    content:'NOW';
+    position:absolute; top:-2px; left:4px;
+    background:var(--teal-600); color:#fff;
+    font-size:9px; font-weight:700; padding:1px 5px; border-radius:3px;
+    letter-spacing:.03em;
+  }
+
+  ::-webkit-scrollbar{height:10px; width:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:#C7D2D8; border-radius:10px; border:2px solid var(--bg);}
+  ::-webkit-scrollbar-thumb:hover{background:#AEBBC3;}
+
+  @media (max-width:1100px){
+    .row-panels{grid-template-columns:1fr;}
+    .kpi-strip{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">KS</div>
+      <div class="brand-text">
+        <h1>Dock Scheduling</h1>
+        <div class="sub">OTM Workbench</div>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <span class="dot"></span>
+      SKYMFG&nbsp;·&nbsp;Oracle Cloud&nbsp;·&nbsp;US&nbsp;Ashburn‑1
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn" title="Refresh">⟳</div>
+      <div class="icon-btn" title="Filters">▤</div>
+      <div class="icon-btn" title="Settings">⚙</div>
+      <div class="avatar">SK</div>
+    </div>
+  </div>
+
+  <!-- KPI STRIP -->
+  <div class="kpi-strip">
+    <div class="kpi">
+      <div class="label">Docks Active</div>
+      <div class="value-row"><span class="value">14 / 16</span><span class="delta up">87%</span></div>
+    </div>
+    <div class="kpi">
+      <div class="label">Appointments Today</div>
+      <div class="value-row"><span class="value">42</span><span class="delta up">+6</span></div>
+    </div>
+    <div class="kpi">
+      <div class="label">Avg Dock Turn Time</div>
+      <div class="value-row"><span class="value">38 min</span><span class="delta flat">stable</span></div>
+    </div>
+    <div class="kpi">
+      <div class="label">Conflicts / Overlaps</div>
+      <div class="value-row"><span class="value">2</span><span class="delta warn">review</span></div>
+    </div>
+    <div class="kpi">
+      <div class="label">On‑Time Arrival Rate</div>
+      <div class="value-row"><span class="value">91.4%</span><span class="delta up">+2.1%</span></div>
+    </div>
+  </div>
+
+  <div class="workbench">
+
+    <!-- LOCATION + SHIPMENT STOPS -->
+    <div class="row-panels">
+
+      <!-- LOCATION PANEL -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="title"><span class="accent-bar"></span>Location <span class="count-pill">61 records</span></div>
+          <div class="panel-actions">
+            <div class="pa-btn">↗</div>
+            <div class="pa-btn">⋯</div>
+          </div>
+        </div>
+        <div class="panel-toolbar">
+          <div class="search-box">🔍 <input placeholder="Search location ID or name…"></div>
+          <div class="chip-btn">Province ▾</div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th></th><th>Location ID</th><th>Location Name</th><th>City</th><th>Province</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>◯</td><td class="id-cell">0000602418</td><td>WESTROCK CO LTD</td><td>LANCASTER</td><td>OH</td></tr>
+              <tr class="selected"><td>●</td><td class="id-cell">0000604707</td><td>WESTROCK</td><td>LEWISBURG</td><td>TN</td></tr>
+              <tr><td>◯</td><td class="id-cell">0000611922</td><td>INTERNATIONAL PAPER</td><td>PRATTVILLE</td><td>AL</td></tr>
+              <tr><td>◯</td><td class="id-cell">0000618835</td><td>GEORGIA-PACIFIC</td><td>PALATKA</td><td>FL</td></tr>
+              <tr><td>◯</td><td class="id-cell">0000622140</td><td>PACKAGING CORP</td><td>VALDOSTA</td><td>GA</td></tr>
+              <tr><td>◯</td><td class="id-cell">0000629044</td><td>SMURFIT KAPPA</td><td>FORNEY</td><td>TX</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span><span class="selected-tag">1 selected</span> · Rows 1–6 of 61</span>
+          <div class="pager"><button>‹</button><button>›</button></div>
+        </div>
+      </div>
+
+      <!-- SHIPMENT STOPS PANEL -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="title"><span class="accent-bar"></span>Shipment Stops at Location <span class="count-pill">25 of 1,000</span></div>
+          <div class="panel-actions">
+            <div class="pa-btn">↗</div>
+            <div class="pa-btn">⋯</div>
+          </div>
+        </div>
+        <div class="panel-toolbar">
+          <div class="search-box">🔍 <input placeholder="Search shipment ID…"></div>
+          <div class="chip-btn">Status ▾</div>
+          <div class="chip-btn">Today ▾</div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th></th><th>Shipment ID</th><th>Stop #</th><th>Location</th><th>Appt. Pickup</th><th>Appt. Delivery</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>☆</td><td class="link-cell mono">10838704</td><td>2</td><td class="link-cell mono">0099453200</td><td>07:30</td><td>—</td><td><span class="status-chip dot confirmed">Confirmed</span></td></tr>
+              <tr><td>☆</td><td class="link-cell mono">10838711</td><td>1</td><td class="link-cell mono">0099453201</td><td>—</td><td>09:15</td><td><span class="status-chip dot pending">Pending</span></td></tr>
+              <tr><td>☆</td><td class="link-cell mono">10838722</td><td>3</td><td class="link-cell mono">0099453204</td><td>11:00</td><td>—</td><td><span class="status-chip dot transit">In Transit</span></td></tr>
+              <tr><td>☆</td><td class="link-cell mono">10838730</td><td>1</td><td class="link-cell mono">0099453207</td><td>—</td><td>13:45</td><td><span class="status-chip dot confirmed">Confirmed</span></td></tr>
+              <tr><td>☆</td><td class="link-cell mono">10838745</td><td>2</td><td class="link-cell mono">0099453210</td><td>16:00</td><td>—</td><td><span class="status-chip dot pending">Pending</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>Associated Master Table: Location · Rows 1–5 of 25</span>
+          <div class="pager"><button>‹</button><button>›</button></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- APPOINTMENT CHART -->
+    <div class="panel chart-panel">
+      <div class="panel-head">
+        <div class="title"><span class="accent-bar"></span>Appointment Chart</div>
+        <div class="panel-actions">
+          <div class="pa-btn">⛶</div>
+          <div class="pa-btn">⋯</div>
+        </div>
+      </div>
+      <div class="chart-toolbar">
+        <div class="toolbar-group">
+          <div class="seg-control">
+            <button class="active">Day</button>
+            <button>Week</button>
+            <button>Resource</button>
+          </div>
+          <div class="date-pill">
+            <span class="nav">‹</span>
+            Tuesday, July&nbsp;7,&nbsp;2026
+            <span class="nav">›</span>
+          </div>
+          <div class="chip-btn">Location Resource: ALL ▾</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:#2E9E7C"></span>Confirmed</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#C9862B"></span>Pending</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#3A6EA5"></span>In Transit</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#C6483C"></span>Conflict</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:repeating-linear-gradient(135deg,#EFF1F3,#EFF1F3 3px,#E4E7E9 3px,#E4E7E9 6px)"></span>Dock closed</div>
+        </div>
+      </div>
+
+      <div class="chart-body" id="chartBody">
+        <div class="chart-grid" id="chartGrid">
+          <!-- built by JS -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const hours = Array.from({length:24}, (_,i)=> String(i).padStart(2,'0')+':00');
+const nowHour = 14; // 2:00 PM marker, matches "Tuesday, July 7, 2026" context
+
+const resources = [
+  {id:'LGV_IB_DLK_001', name:'Inbound Dock Lock 1', cap:100, closedAll:true},
+  {id:'LGV_IB_OCC_001', name:'Inbound Overflow 1', cap:78,
+    appts:[
+      {start:1, len:1, type:'confirmed', shipment:'10838704', appt:'0099453200'},
+      {start:5, len:1, type:'pending',   shipment:'10838711', appt:'0099453201'},
+      {start:9.6, len:1.3, type:'confirmed', shipment:'10838722', appt:'0099453204'},
+      {start:15.5, len:1, type:'transit', shipment:'10838730', appt:'0099453207'},
+      {start:17.5, len:1, type:'confirmed', shipment:'10838738', appt:'0099453208'},
+      {start:19.5, len:1, type:'pending', shipment:'10838745', appt:'0099453210'},
+    ]},
+  {id:'LGV_IB_OCC_002', name:'Inbound Overflow 2', cap:64,
+    appts:[
+      {start:0.5, len:1.5, type:'confirmed', shipment:'10838751', appt:'0099453212'},
+      {start:5.6, len:1, type:'transit', shipment:'10838760', appt:'0099453215'},
+      {start:15.5, len:1, type:'conflict', shipment:'10838765', appt:'0099453217'},
+      {start:16.6, len:1, type:'confirmed', shipment:'10838770', appt:'0099453219'},
+      {start:19.5, len:1, type:'pending', shipment:'10838780', appt:'0099453221'},
+    ]},
+  {id:'LGV_OB_DLK_004', name:'Outbound Dock Lock 4', cap:52,
+    appts:[
+      {start:3, len:1, type:'confirmed', shipment:'10838790', appt:'0099453224'},
+      {start:8, len:2, type:'transit', shipment:'10838799', appt:'0099453227'},
+      {start:14.3, len:1.4, type:'confirmed', shipment:'10838805', appt:'0099453230'},
+      {start:20, len:1, type:'pending', shipment:'10838811', appt:'0099453233'},
+    ]},
+  {id:'LGV_OB_DLK_005', name:'Outbound Dock Lock 5', cap:33,
+    appts:[
+      {start:2, len:1, type:'pending', shipment:'10838820', appt:'0099453236'},
+      {start:10, len:1, type:'confirmed', shipment:'10838828', appt:'0099453239'},
+      {start:13, len:1, type:'confirmed', shipment:'10838835', appt:'0099453241'},
+      {start:18, len:1.5, type:'transit', shipment:'10838841', appt:'0099453244'},
+    ]},
+];
+
+const grid = document.getElementById('chartGrid');
+
+// corner
+const corner = document.createElement('div');
+corner.className = 'corner';
+corner.textContent = 'Dock Resource';
+grid.appendChild(corner);
+
+// hour headers
+hours.forEach((h, i)=>{
+  const el = document.createElement('div');
+  el.className = 'hour-head' + (i===nowHour ? ' now-col' : '');
+  el.textContent = h;
+  grid.appendChild(el);
+});
+
+const colors = {confirmed:'confirmed', pending:'pending', transit:'transit', conflict:'conflict'};
+const labels = {confirmed:'Confirmed', pending:'Pending', transit:'In Transit', conflict:'Conflict'};
+
+resources.forEach(res=>{
+  const label = document.createElement('div');
+  label.className = 'row-label';
+  label.innerHTML = `
+    <div class="res-id">${res.id}</div>
+    <div class="res-name">${res.name}</div>
+    <div class="cap-bar"><div class="cap-fill" style="width:${res.cap}%"></div></div>
+  `;
+  grid.appendChild(label);
+
+  for(let h=0; h<24; h++){
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (res.closedAll ? ' closed' : '') + (h===nowHour ? ' now-col' : '');
+    cell.style.position='relative';
+    grid.appendChild(cell);
+  }
+});
+
+// place appointment blocks absolutely relative to the grid by computing pixel offsets
+function layoutAppointments(){
+  const labelWidth = 190;
+  const colWidth = 68;
+  const rowHeight = 74;
+  const headerHeight = grid.querySelector('.corner').getBoundingClientRect().height;
+
+  resources.forEach((res, rIdx)=>{
+    if(!res.appts) return;
+    res.appts.forEach(a=>{
+      const block = document.createElement('div');
+      block.className = 'appt-block ' + colors[a.type];
+      block.style.left = (labelWidth + a.start*colWidth + 2) + 'px';
+      block.style.width = (a.len*colWidth - 4) + 'px';
+      block.style.top = (headerHeight + rIdx*rowHeight + 6) + 'px';
+      block.style.height = (rowHeight - 12) + 'px';
+      block.innerHTML = `<div class="ln1">${a.shipment}</div><div class="ln2">Appt ${a.appt}</div><div class="ln2">${labels[a.type]}</div>`;
+      grid.appendChild(block);
+    });
+  });
+
+  // now line
+  const existing = grid.querySelector('.now-line');
+  if(existing) existing.remove();
+  const nowLine = document.createElement('div');
+  nowLine.className = 'now-line';
+  nowLine.style.left = (labelWidth + nowHour*colWidth) + 'px';
+  nowLine.style.height = (headerHeight + resources.length*rowHeight) + 'px';
+  grid.appendChild(nowLine);
+}
+
+window.addEventListener('load', layoutAppointments);
+setTimeout(layoutAppointments, 50);
+</script>
+
+</body>
+</html>
